@@ -1,5 +1,6 @@
 /** Rahmen der App: Navigation, Meldungen, Konflikte. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { KNOWN_BRANDS } from '../core/brands.ts';
 import { buildIndex } from '../core/matcher.ts';
 import type { NewOp } from '../core/ops.ts';
 import { buildXlsx, type Sheet } from '../core/xlsx.ts';
@@ -59,7 +60,11 @@ export function App({ store, cloud = null, transcriber = null, exitDemo = null }
   }, [prefs.theme]);
 
   // Marken zuerst, dann Sortennamen: hilft der Server-Erkennung bei Eigennamen
-  const terms = useMemo(() => [...new Set([...Object.values(d.articles).map((a) => a.brand), ...Object.values(d.articles).map((a) => a.name)])].filter((t) => t.length > 2).slice(0, 88).concat('Rolli', 'Karton'), [d.articles]);
+  const terms = useMemo(() => {
+    const own = [...Object.values(d.articles).map((a) => a.brand), ...Object.values(d.articles).map((a) => a.name)].filter((t) => t.length > 2);
+    // Solange der eigene Stamm klein ist, mit üblichen Marken und Sorten auffüllen
+    return [...new Set([...['Rolli', 'Karton', 'Tetrapak', 'Hohes C', 'Fruchtfleisch', 'naturtrüb', 'Multivitamin', 'Maracuja', 'Kiba', 'Apfelsaft', 'Apfelschorle'], ...own, ...KNOWN_BRANDS])].slice(0, 88);
+  }, [d.articles]);
   const termsRef = useRef(terms);
   termsRef.current = terms;
   useEffect(() => {

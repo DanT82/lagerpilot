@@ -23,9 +23,10 @@ async function recognize(audio: Blob, terms: string[], key: string): Promise<str
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  // Ohne Schlüssel meldet auch die Verfügbarkeitsprüfung (GET) 501, dann nutzt die App die Browser-Erkennung
   const key = Deno.env.get('DEEPGRAM_API_KEY');
   if (!key) return json({ error: 'not_configured' }, 501);
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
   try {
     const form = await req.formData();
     const audio = form.get('audio');
