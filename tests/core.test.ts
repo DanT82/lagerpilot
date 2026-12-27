@@ -79,3 +79,15 @@ cat('Krombacher Pils, Krombacher Radler alkoholfrei, Veltins Pilsener', ['Kromba
 cat('coca cola zero coca cola light coca cola original', ['Coca-Cola|Zero', 'Coca-Cola|Light', 'Coca-Cola|Original']);
 cat('Coca-Cola Zero 1,5 Liter, Fanta Orange 1,5 Liter, Sprite Zero 1,5 Liter', ['Coca-Cola|Zero', 'Fanta|Orange', 'Sprite|Zero']);
 cat('Neuer Sortimentsblock Coca-Cola. Original, Zero, Vanille, Cherry Zero.', ['Coca-Cola|Original', 'Coca-Cola|Zero', 'Coca-Cola|Vanille', 'Coca-Cola|Cherry Zero']);
+
+const full = (t: string, m: string[]) => test('Marke, Größe, Sorten: ' + t, () => assert.deepEqual(parseCatalog(t).drafts.map((x) => [x.brand, x.name, x.size ?? '-', x.packaging || '-', x.unitsPerPack ?? '-'].join('|')), m));
+full('Hohes C 1 Liter Orange Multivitamin Apfel', ['Hohes C|Orange|1|-|-', 'Hohes C|Multivitamin|1|-|-', 'Hohes C|Apfel|1|-|-']);
+full('Hohes C, ein Liter, PET Flasche, sechs im Karton, Orange, Orange mild, Multivitamin', ['Hohes C|Orange|1|PET-Flasche|6', 'Hohes C|Orange mild|1|PET-Flasche|6', 'Hohes C|Multivitamin|1|PET-Flasche|6']);
+full('hohes c pet flasche 1 liter 6er karton orange apfel', ['Hohes C|Orange|1|PET-Flasche|6', 'Hohes C|Apfel|1|PET-Flasche|6']);
+full('Hohes C Säfte 1 Liter Orange Apfel', ['Hohes C|Orange|1|-|-', 'Hohes C|Apfel|1|-|-']);
+full('hohes c 1 liter pet 6 im karton orange multivitamin granini 0,7 liter kirsche mango', ['Hohes C|Orange|1|PET-Flasche|6', 'Hohes C|Multivitamin|1|PET-Flasche|6', 'Granini|Kirsche|0.7|-|-', 'Granini|Mango|0.7|-|-']);
+full('coca cola 1,5 liter original zero light vanille cherry zero', ['Coca-Cola|Original|1.5|-|-', 'Coca-Cola|Zero|1.5|-|-', 'Coca-Cola|Light|1.5|-|-', 'Coca-Cola|Vanille|1.5|-|-', 'Coca-Cola|Cherry Zero|1.5|-|-']);
+full('Musterhof ein Liter Orange Apfel', ['Musterhof|Orange|1|-|-', 'Musterhof|Apfel|1|-|-']);
+full('hohes c 1 liter orange apfel 0,5 liter orange apfel', ['Hohes C|Orange|1|-|-', 'Hohes C|Apfel|1|-|-', 'Hohes C|Orange|0.5|-|-', 'Hohes C|Apfel|0.5|-|-']);
+full('Hohes C 1 Liter Orange 0,2 Liter Multivitamin', ['Hohes C|Orange|0.2|-|-', 'Hohes C|Multivitamin|1|-|-']);
+full('Marke Hohes C Größe 1 Liter Sorten Orange Multivitamin', ['Hohes C|Orange|1|-|-', 'Hohes C|Multivitamin|1|-|-']);

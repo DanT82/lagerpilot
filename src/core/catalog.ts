@@ -24,6 +24,7 @@ export interface CatalogResult {
 const MODIFIER = /^(naturtrüb|naturtrübe|naturtrüber|trüb|trübe|klar|klare|klarer|rot|rote|roter|weiß|weiss|weiße|mild|milde|milder|light|zero|zuckerfrei|zuckerreduziert|ohne|mit|zucker|fruchtfleisch|direktsaft|nektar|saft|schorle|sanft|still|medium|classic|classik|spritzig|natur|feinherb|alkoholfrei|bio|plus|extra|stark|dunkel|hell|gold|vitamin|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|koffeinfrei|sauer|süß|herb|fein|premium|original)$/;
 /** Sorten, die für sich allein stehen und keine Frucht sind */
 const HEAD = /^(pils|pilsener|radler|weizen|hefeweizen|weißbier|helles|export|kellerbier|landbier|malz|malzbier|vanille|cherry|original|cola|spezi|lemon|mix|classic|medium|naturell|zitronenlimonade|orangenlimonade|zero|light)$/;
+const SOLO = /^(original|classic|zero|light)$/;
 const JOINER = /^(ohne|mit)$/;
 const CATEGORY: [RegExp, string][] = [
   [/^(säfte|saft|fruchtsäfte|nektar|nektare|direktsäfte)$/, 'Saft'],
@@ -224,7 +225,18 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
         continue;
       }
     }
-    if (t.t !== 'word') {
+    // "Hohes C Säfte, ein Liter ...": Warengruppe hinter der Marke
+    if (brandEnd === i && i > 0) {
+      const c = CATEGORY.find(([re]) => re.test(w(i)));
+      if (c && /^(saft|(frucht|direkt)?säfte|nektare|limonaden|limos|softdrinks|biere|schorlen|eistees|energydrinks|energys)$/.test(w(i))) {
+        group = c[1];
+        if (block === brand) block = `${brand} ${title(w(i))}`;
+        i++;
+        brandEnd = i;
+        continue;
+      }
+    }
+    if (t.t !== 'word' || PACKAGING[t.w]) {
       const a: Attrs = {};
       const e = attrs(i, a, true);
       if (e > i) {
@@ -234,7 +246,7 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
       } else i++;
       continue;
     }
-    if (/^(und|dann|äh|ähm|also|noch|jetzt|komma|punkt|danach|nächster|weiter|im|in)$/.test(t.w)) {
+    if (/^(und|dann|äh|ähm|also|noch|jetzt|komma|punkt|danach|nächster|weiter|im|in|größe|sorte|sorten|folgende|folgenden|gibt|es|als|den)$/.test(t.w)) {
       i++;
       continue;
     }
@@ -242,6 +254,8 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
     const bh = brandHere(i);
     if (bh) {
       if (brand !== bh.b) {
+        // Neue Marke mit eigener Größe: Angaben der vorigen Marke gelten nicht mehr
+        if (brand && attrs(i + bh.n, {}, true) > i + bh.n) shared = {};
         brand = bh.b;
         if (!norm(block).startsWith(norm(brand))) block = brand;
       }
@@ -275,6 +289,8 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
         continue;
       }
       if (!MODIFIER.test(x) || PACKAGING[x] || x === 'mit') break;
+      // "Original Zero Light" sind drei Sorten, "Cherry Zero" ist eine
+      if (SOLO.test(x) && words.length === 1 && SOLO.test(words[0])) break;
       // "Apfel klar rote Traube": gebeugtes Wort gehört zur nächsten Sorte
       if (/^(rote|weiße|milde|klare|trübe|naturtrübe)$/.test(x) && FLAVOR.test(w(k + 1))) break;
       words.push(x);
@@ -290,6 +306,21 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
     let name = words.join(' ');
     const nb = norm(brand);
     if (nb && name.startsWith(nb + ' ')) name = name.slice(nb.length + 1);
+    // "Musterhof 1 Liter Orange": unbekannter Name vor der Größe ist die Marke
+    if (!brand && e > k && !words.some((x) => FLAVOR.test(x) || HEAD.test(x) || MODIFIER.test(x)) && w(e)) {
+      brand = displayBrand(name);
+      block ||= brand;
+      shared = { ...shared, ...own };
+      i = e;
+      continue;
+    }
+    // "1 Liter Orange Apfel 0,5 Liter Orange Apfel": Größe gilt für die folgenden Sorten, wenn sie von vorn beginnen
+    if (own.size && shared.size && own.size !== shared.size && w(e) && drafts.some((x) => x.brand === brand && norm(x.name).split(' ')[0] === w(e))) {
+      push(name, {});
+      shared = { ...shared, ...own };
+      i = e;
+      continue;
+    }
     push(name, e > k ? own : {});
     i = Math.max(e, k);
   }

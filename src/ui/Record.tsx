@@ -271,7 +271,7 @@ function Catalog() {
       <TypeIn placeholder="z. B. Orange, Multivitamin, Kirsche" />
       <Card>
         <H>{res.drafts.length} Artikel erkannt</H>
-        {!res.drafts.length && <p className="text-muted">Zum Beispiel: „Neuer Sortimentsblock Albi Säfte. Alle folgenden Artikel sind ein Liter im Tetrapak mit sechs Stück pro Karton. Orange, Multivitamin, Kirsche.“ Mach zwischen den Sorten kurze Pausen.</p>}
+        {!res.drafts.length && <p className="text-muted">Erst Marke und Größe, dann alle Sorten: „Albi, ein Liter, Tetrapak, sechs im Karton, Orange, Multivitamin, Kirsche, Apfel klar.“ Danach einfach die nächste Marke nennen.</p>}
         <ul className="divide-y divide-line">{[...res.drafts].reverse().map((x) => <li key={x.key} className="py-2"><span className="text-lg font-semibold">{x.brand} {x.name}</span><span className="block text-base text-muted">{spec(x)}</span></li>)}</ul>
       </Card>
       <Heard text={text} />
