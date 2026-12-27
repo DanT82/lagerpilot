@@ -59,7 +59,7 @@ const MEASURE: Record<string, 'l' | 'ml' | 'cl' | 'kg' | 'g'> = {
   liter: 'l', litern: 'l', l: 'l', ltr: 'l', milliliter: 'ml', ml: 'ml', zentiliter: 'cl', cl: 'cl',
   kilo: 'kg', kilogramm: 'kg', kg: 'kg', gramm: 'g', g: 'g',
 };
-const PACKISH = /^(pack|packs|packung|packungen|träger|trägern|karton|kartons|kiste|kisten|kasten|kästen|tray|trays|gebinde|er)$/;
+const PACKISH = /^(einheit|einheiten|verpackung|verpackungen|verpackungseinheit|verpackungseinheiten|ve|set|bund|pack|packs|packung|packungen|träger|trägern|karton|kartons|kiste|kisten|kasten|kästen|tray|trays|gebinde|er)$/;
 
 /** Zerlegt Text in Token. protectedPhrases: Artikelnamen mit Zahlen wie "7 up". */
 export function tokenize(text: string, protectedPhrases: string[] = []): Tok[] {

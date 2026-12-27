@@ -101,3 +101,10 @@ cat('Hohes C Multivitamin plus Eisen, Orange plus Calcium, Apfelkirsche, Sauerki
 cat('Albi Orangemultivitamin Apfelschorle Trauben', ['Albi|Orange', 'Albi|Multivitamin', 'Albi|Apfelschorle', 'Albi|Traube']);
 cat('Hohes C plus Eisen plus Vitamin C plus Calcium Orange', ['Hohes C|Plus Eisen', 'Hohes C|Plus Vitamin C', 'Hohes C|Plus Calcium', 'Hohes C|Orange']);
 cat('Hohes C milde Orange rote Früchte Apfel', ['Hohes C|Milde Orange', 'Hohes C|Rote Früchte', 'Hohes C|Apfel']);
+
+// Zweite echte Aufnahme (Deepgram) am 27.12.
+full('Hohes C, ein Liter, PET-Flasche, Sechser Einheit, milde Orange, Multivitamin, milde Apfelsaft', ['Hohes C|Milde Orange|1|PET-Flasche|6', 'Hohes C|Multivitamin|1|PET-Flasche|6', 'Hohes C|Milder Apfelsaft|1|PET-Flasche|6']);
+full('Hohes C 1 Liter PET Flasche Sechser milde Orange Eisen', ['Hohes C|Milde Orange|1|PET-Flasche|6', 'Hohes C|Eisen|1|PET-Flasche|6']);
+full('Hohes C 1 Liter Einheit sechs Orange Kiba', ['Hohes C|Orange|1|-|6', 'Hohes C|Kiba|1|-|6']);
+full('Krombacher 0,5 Liter Dose 24er Pils Radler', ['Krombacher|Pils|0.5|Dose|24', 'Krombacher|Radler|0.5|Dose|24']);
+test('Warengruppe aus der Marke, wechselt mit der Marke', () => assert.deepEqual(parseCatalog('Hohes C Orange Krombacher Pils').drafts.map((x) => x.group), ['Saft', 'Bier']));

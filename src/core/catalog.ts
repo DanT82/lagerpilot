@@ -1,7 +1,7 @@
 /** Artikelstamm per Sprache: "Neuer Sortimentsblock Albi Säfte. Alle folgenden Artikel sind ..." */
 import type { Article, Unit } from './types.ts';
 import { fixHohesC, norm, similarity, tokenize, type Tok } from './text.ts';
-import { KNOWN_BRANDS } from './brands.ts';
+import { BRAND_GROUP, KNOWN_BRANDS } from './brands.ts';
 
 export interface Draft {
   key: string;
@@ -67,7 +67,10 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
   // Eigene Marken zuerst: deren Schreibweise gilt
   const knownBrands = [...new Map([...KNOWN_BRANDS, ...ownBrands].map((b) => [norm(b), b])).values()];
   const brandWords = knownBrands.map((b) => ({ b, w: norm(b).split(' ') })).filter((x) => x.w[0]).sort((x, y) => y.w.length - x.w.length);
-  text = splitCompounds(fixHohesC(text));
+  text = splitCompounds(fixHohesC(text))
+    // "PET Flasche, Sechser, milde Orange": alleinstehendes "Sechser" ist die Verpackungseinheit
+    .replace(/(^|[^a-zäöüß0-9])((?:vier|sechs|acht|zehn|zwölf|achtzehn|zwanzig|vierundzwanzig|\d{1,2})er)(?![a-zäöüß]|[\s-]+(?:einheit|verpackung|pack|träger|karton|kiste|kasten|tray|gebinde|ve(?![a-zäöüß])|set|bund))/gi, '$1$2 Pack')
+    .replace(/\bmilde(?=\s+[a-zäöü]*saft(?![a-zäöüß]))/gi, 'milder');
   const toks = tokenize(text.replace(/\bnächster artikel\b|\bneuer artikel\b/gi, '\n'), knownBrands.map(norm).filter((b) => /\d/.test(b) && b.includes(' ')));
   const drafts: Draft[] = [];
   let brand = start.brand ?? '';
@@ -139,7 +142,7 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
         continue;
       }
       if (t.t === 'word') {
-        if (/^(verpackungseinheit|ve)$/.test(t.w) && toks[k + 1]?.t === 'num') {
+        if (/^(verpackungseinheit|einheit|ve)$/.test(t.w) && toks[k + 1]?.t === 'num') {
           into.unitsPerPack = (toks[k + 1] as Extract<Tok, { t: 'num' }>).v;
           k = end = k + 2;
           continue;
@@ -173,7 +176,7 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
     const a = { ...shared, ...own };
     drafts.push({
       key: `d${++seq}`, brand, name: title(name), size: a.size ?? null, unit: a.unit ?? (a.size ? 'l' : null), packaging: a.packaging ?? '',
-      packType: a.packType ?? (a.unitsPerPack ? 'Karton' : ''), unitsPerPack: a.unitsPerPack ?? null, block, group,
+      packType: a.packType ?? (a.unitsPerPack ? 'Karton' : ''), unitsPerPack: a.unitsPerPack ?? null, block, group: group || BRAND_GROUP[brand] || '',
     });
   };
 
@@ -266,6 +269,7 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
       if (brand !== bh.b) {
         // Neue Marke mit eigener Größe: Angaben der vorigen Marke gelten nicht mehr
         if (brand && attrs(i + bh.n, {}, true) > i + bh.n) shared = {};
+        if (brand) group = '';
         brand = bh.b;
         if (!norm(block).startsWith(norm(brand))) block = brand;
       }
