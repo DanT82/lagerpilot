@@ -1,0 +1,39 @@
+@import "tailwindcss" source("../src");
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+:root {
+  color-scheme: light;
+  --bg: #eef1f5; --card: #ffffff; --ink: #0f1f38; --muted: #526079; --line: #d5dde8; --soft: #f5f7fa;
+  --navy: #12305a; --onnavy: #ffffff; --link: #1b4d8f;
+  --ok: #1a7a43; --okbg: #e0f2e7; --warn: #a84b06; --warnbg: #fdecd6; --bad: #b3261e; --badbg: #fbe5e3; --grey: #5f6c80; --greybg: #e6eaf0;
+}
+[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0a1424; --card: #132238; --ink: #ecf1f8; --muted: #a3b3ca; --line: #2a3d59; --soft: #0f1c30;
+  --navy: #2b5fa8; --onnavy: #ffffff; --link: #93bdf5;
+  --ok: #66d393; --okbg: #123a26; --warn: #f5ad57; --warnbg: #44290a; --bad: #ff9389; --badbg: #4a1814; --grey: #b0bccd; --greybg: #26364f;
+}
+@theme inline {
+  --color-bg: var(--bg); --color-card: var(--card); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line); --color-soft: var(--soft);
+  --color-navy: var(--navy); --color-onnavy: var(--onnavy); --color-link: var(--link);
+  --color-ok: var(--ok); --color-okbg: var(--okbg); --color-warn: var(--warn); --color-warnbg: var(--warnbg); --color-bad: var(--bad); --color-badbg: var(--badbg); --color-grey: var(--grey); --color-greybg: var(--greybg);
+}
+@layer base {
+  * { min-width: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; overflow-wrap: break-word; hyphens: manual; }
+  h1, h2, h3 { text-wrap: balance; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+  input, select, textarea { font-size: 17px; }
+  input[type=number] { appearance: textfield; }
+}
+@layer components {
+  .field { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 8px 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+}
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, #d92d20 55%, transparent); } 100% { box-shadow: 0 0 0 22px transparent; } }
+.rec-pulse { animation: pulse-ring 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

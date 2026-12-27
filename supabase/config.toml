@@ -1,0 +1,3 @@
+[functions.transcribe]
+# Die Funktion prüft Anmeldung und Schreibrecht selbst.
+verify_jwt = false
