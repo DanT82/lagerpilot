@@ -91,3 +91,13 @@ full('Musterhof ein Liter Orange Apfel', ['Musterhof|Orange|1|-|-', 'Musterhof|A
 full('hohes c 1 liter orange apfel 0,5 liter orange apfel', ['Hohes C|Orange|1|-|-', 'Hohes C|Apfel|1|-|-', 'Hohes C|Orange|0.5|-|-', 'Hohes C|Apfel|0.5|-|-']);
 full('Hohes C 1 Liter Orange 0,2 Liter Multivitamin', ['Hohes C|Orange|0.2|-|-', 'Hohes C|Multivitamin|1|-|-']);
 full('Marke Hohes C Größe 1 Liter Sorten Orange Multivitamin', ['Hohes C|Orange|1|-|-', 'Hohes C|Multivitamin|1|-|-']);
+
+// Echte Aufnahme vom iPhone am 27.12.
+const H = ['Hohes C|Milde Orange', 'Hohes C|Orange mit Fruchtfleisch', 'Hohes C|Orange ohne Fruchtfleisch', 'Hohes C|Multivitamin', 'Hohes C|Eisen', 'Hohes C|Milder Apfelsaft', 'Hohes C|Kirsche', 'Hohes C|Kiba'];
+cat('Hohes C 1 Liter Flasche milde Orange Orangen mit Fruchtfleisch Orange ohne Fruchtfleischmultivitamin Eisen milder Apfelsaftkirsche Kiva', H);
+cat('Hohes C 1 Liter Flasche milde Orange Orangen\nmit Fruchtfleisch\nOrange ohne Fruchtfleischmultivitamin\nEisen milder Apfelsaftkirsche\nKiva', H);
+cat('Hohes C Orange mit Fruchtfleisch Eisen milder Apfelsaft', ['Hohes C|Orange mit Fruchtfleisch', 'Hohes C|Eisen', 'Hohes C|Milder Apfelsaft']);
+cat('Hohes C Multivitamin plus Eisen, Orange plus Calcium, Apfelkirsche, Sauerkirsche', ['Hohes C|Multivitamin plus Eisen', 'Hohes C|Orange plus Calcium', 'Hohes C|Apfelkirsche', 'Hohes C|Sauerkirsche']);
+cat('Albi Orangemultivitamin Apfelschorle Trauben', ['Albi|Orange', 'Albi|Multivitamin', 'Albi|Apfelschorle', 'Albi|Traube']);
+cat('Hohes C plus Eisen plus Vitamin C plus Calcium Orange', ['Hohes C|Plus Eisen', 'Hohes C|Plus Vitamin C', 'Hohes C|Plus Calcium', 'Hohes C|Orange']);
+cat('Hohes C milde Orange rote Früchte Apfel', ['Hohes C|Milde Orange', 'Hohes C|Rote Früchte', 'Hohes C|Apfel']);

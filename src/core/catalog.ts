@@ -21,9 +21,19 @@ export interface CatalogResult {
   closed: boolean;
 }
 
-const MODIFIER = /^(naturtrüb|naturtrübe|naturtrüber|trüb|trübe|klar|klare|klarer|rot|rote|roter|weiß|weiss|weiße|mild|milde|milder|light|zero|zuckerfrei|zuckerreduziert|ohne|mit|zucker|fruchtfleisch|direktsaft|nektar|saft|schorle|sanft|still|medium|classic|classik|spritzig|natur|feinherb|alkoholfrei|bio|plus|extra|stark|dunkel|hell|gold|vitamin|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|koffeinfrei|sauer|süß|herb|fein|premium|original)$/;
+const MODIFIER = /^(naturtrüb|naturtrübe|naturtrüber|trüb|trübe|klar|klare|klarer|rot|rote|roter|weiß|weiss|weiße|mild|milde|milder|light|zero|zuckerfrei|zuckerreduziert|ohne|mit|zucker|fruchtfleisch|direktsaft|nektar|saft|schorle|sanft|still|medium|classic|classik|spritzig|natur|feinherb|alkoholfrei|bio|plus|extra|stark|dunkel|hell|gold|vitamin|vitamin[a-e]|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|koffeinfrei|sauer|süß|herb|fein|premium|original)$/;
 /** Sorten, die für sich allein stehen und keine Frucht sind */
 const HEAD = /^(pils|pilsener|radler|weizen|hefeweizen|weißbier|helles|export|kellerbier|landbier|malz|malzbier|vanille|cherry|original|cola|spezi|lemon|mix|classic|medium|naturell|zitronenlimonade|orangenlimonade|zero|light)$/;
+const NUTRIENT = /^(eisen|calcium|kalzium|magnesium|vitamin|vitamin[a-e]|vitamine|zink)$/;
+/** Teile, an denen zusammengeklebte Wörter der Handytastatur getrennt werden */
+const FIRST = 'fruchtfleisch|direktsaft|naturtrüb|multivitamin|mild|klar|(?:orangen|apfel|kirsch|trauben|birnen|ananas|tomaten|mango|bananen|maracuja|karotten|zitronen|johannisbeer|pfirsich)(?:saft|nektar|schorle)';
+const FRUIT = 'orange|multivitamin|kirsche|sauerkirsche|banane|maracuja|apfel|traube|birne|mango|pfirsich|ananas|erdbeere|himbeere|zitrone|limette|grapefruit|cranberry|johannisbeere|aprikose|tomate|karotte|granatapfel|rhabarber|holunder|eisen|kiba';
+const GLUED_A = new RegExp(`(^|[^a-zäöüß])(${FIRST})(${FRUIT})(?=(?:${FRUIT})|n?(?![a-zäöüß]))`, 'gi');
+const GLUED_B = new RegExp(`(^|[^a-zäöüß])(${FRUIT})(multivitamin)(?![a-zäöüß])`, 'gi');
+/** "Fruchtfleischmultivitamin" -> zwei Wörter; echte Mischsorten wie "Apfelkirsche" bleiben zusammen */
+const splitCompounds = (s: string): string =>
+  s.replace(GLUED_A, '$1$2 $3').replace(GLUED_B, '$1$2 $3').replace(/\bkiva\b/gi, 'Kiba').replace(/\bvitamin[\s-]+([a-e])\b/gi, 'vitamin$1')
+    .replace(/(^|[^a-zäöüß])(orange|traube|kirsche|banane|birne|zitrone|erdbeere|himbeere|tomate|karotte)n(?![a-zäöüß])/gi, '$1$2');
 const SOLO = /^(original|classic|zero|light)$/;
 const JOINER = /^(ohne|mit)$/;
 const CATEGORY: [RegExp, string][] = [
@@ -51,13 +61,13 @@ interface Attrs {
 }
 
 const title = (s: string) =>
-  s.split(' ').map((w, i) => (i > 0 && /^(und|mit|ohne)$/.test(w) ? w : i > 0 && MODIFIER.test(w) && !/^(zero|light|gold|bio|saft|nektar|schorle|direktsaft|zucker|fruchtfleisch|vitamin|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|original|classic)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+  s.split(' ').map((w, i) => (i > 0 && /^(und|mit|ohne)$/.test(w) ? w : i > 0 && MODIFIER.test(w) && !/^(zero|light|gold|bio|saft|nektar|schorle|direktsaft|zucker|fruchtfleisch|vitamin|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|original|classic)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ').replace(/\bVitamin([a-e])\b/i, (_, c: string) => `Vitamin ${c.toUpperCase()}`);
 
 export function parseCatalog(text: string, ownBrands: string[] = [], start: { brand?: string; block?: string; group?: string } = {}): CatalogResult {
   // Eigene Marken zuerst: deren Schreibweise gilt
   const knownBrands = [...new Map([...KNOWN_BRANDS, ...ownBrands].map((b) => [norm(b), b])).values()];
   const brandWords = knownBrands.map((b) => ({ b, w: norm(b).split(' ') })).filter((x) => x.w[0]).sort((x, y) => y.w.length - x.w.length);
-  text = fixHohesC(text);
+  text = splitCompounds(fixHohesC(text));
   const toks = tokenize(text.replace(/\bnächster artikel\b|\bneuer artikel\b/gi, '\n'), knownBrands.map(norm).filter((b) => /\d/.test(b) && b.includes(' ')));
   const drafts: Draft[] = [];
   let brand = start.brand ?? '';
@@ -263,9 +273,16 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
       brandEnd = i;
       continue;
     }
+    // Nach einer Sprechpause: "Orange ... mit Fruchtfleisch" gehört zur Sorte davor
+    const before = drafts[drafts.length - 1];
+    if (JOINER.test(t.w) && w(i + 1) && !PACKAGING[w(i + 1)] && before && before.brand === brand && brandEnd !== i) {
+      before.name += ` ${t.w} ${title(w(i + 1))}`;
+      i += 2;
+      continue;
+    }
     // Unbekannte Wörter direkt vor einer Sorte gehören dazu ("Rabenhof Orange", "milde Orange")
     let pre = 0;
-    while (pre < 4 && w(i + pre) && !FLAVOR.test(w(i + pre)) && !HEAD.test(w(i + pre)) && !JOINER.test(w(i + pre)) && !(pre && brandHere(i + pre))) pre++;
+    while (pre < 4 && w(i + pre) && !FLAVOR.test(w(i + pre)) && !HEAD.test(w(i + pre)) && !NUTRIENT.test(w(i + pre)) && !JOINER.test(w(i + pre)) && !(pre && brandHere(i + pre))) pre++;
     if (pre && pre < 4 && FLAVOR.test(w(i + pre))) {
       const lead = Array.from({ length: pre }, (_, j) => w(i + j));
       if (!brand && !lead.every((x) => MODIFIER.test(x))) {
@@ -289,10 +306,14 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
         continue;
       }
       if (!MODIFIER.test(x) || PACKAGING[x] || x === 'mit') break;
+      // "Orange Eisen" sind zwei Sorten, "Orange plus Eisen" ist eine
+      if (NUTRIENT.test(x) && !/^(plus|extra|und)$/.test(words[words.length - 1]) && !NUTRIENT.test(words[words.length - 1])) break;
+      // "plus Eisen plus Calcium" sind zwei Sorten, "Orange plus Eisen" eine
+      if (x === 'plus' && words[0] === 'plus' && words.length > 1) break;
       // "Original Zero Light" sind drei Sorten, "Cherry Zero" ist eine
       if (SOLO.test(x) && words.length === 1 && SOLO.test(words[0])) break;
       // "Apfel klar rote Traube": gebeugtes Wort gehört zur nächsten Sorte
-      if (/^(rote|weiße|milde|klare|trübe|naturtrübe)$/.test(x) && FLAVOR.test(w(k + 1))) break;
+      if (/^(rote|roter|weiße|weißer|milde|milder|klare|klarer|trübe|trüber|naturtrübe|naturtrüber)$/.test(x) && FLAVOR.test(w(k + 1))) break;
       words.push(x);
       k++;
     }
@@ -327,7 +348,7 @@ export function parseCatalog(text: string, ownBrands: string[] = [], start: { br
   return { drafts, block, closed };
 }
 
-const FLAVOR = /^(orange|orangen|multivitamin|multi|kirsche|sauerkirsche|banane|maracuja|apfel|traube|trauben|birne|mango|pfirsich|ananas|erdbeere|himbeere|zitrone|limette|grapefruit|cranberry|johannisbeere|aprikose|tomate|karotte|möhre|granatapfel|rhabarber|holunder|waldmeister|pflaume|guave|kiwi|melone|wassermelone|heidelbeere|blaubeere|brombeere|beere|beeren|waldbeere|waldfrucht|rotefrüchte|acerola|litschi|kokos|ingwer|minze|gurke|gemüse)$/;
+const FLAVOR = /^((?:orangen|apfel|kirsch|trauben|birnen|ananas|tomaten|multivitamin|mango|bananen|maracuja|karotten|zitronen|johannisbeer|sauerkirsch|pfirsich)(?:saft|nektar|schorle)|kiba|früchte|orange|orangen|multivitamin|multi|kirsche|sauerkirsche|banane|maracuja|apfel|traube|trauben|birne|mango|pfirsich|ananas|erdbeere|himbeere|zitrone|limette|grapefruit|cranberry|johannisbeere|aprikose|tomate|karotte|möhre|granatapfel|rhabarber|holunder|waldmeister|pflaume|guave|kiwi|melone|wassermelone|heidelbeere|blaubeere|brombeere|beere|beeren|waldbeere|waldfrucht|rotefrüchte|acerola|litschi|kokos|ingwer|minze|gurke|gemüse)$/;
 
 /**
  * Ende eines höchstens vier Wörter langen, durch Satzzeichen oder Pausen begrenzten Namens, sonst -1.
