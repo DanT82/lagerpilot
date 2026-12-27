@@ -26,7 +26,7 @@ export interface Prefs {
   theme: 'auto' | 'light' | 'dark';
   voiceReplies: boolean;
   voiceDialog: boolean;
-  engine: 'auto' | 'browser';
+  engine: 'auto' | 'browser' | 'keyboard';
 }
 export interface Ctx {
   store: Store;

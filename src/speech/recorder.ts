@@ -15,8 +15,10 @@ export interface RecState {
   waiting: number;
   error: string | null;
   engine: 'server' | 'browser' | 'text';
+  /** zählt hoch, wenn das Textfeld geleert werden soll */
+  typed: number;
 }
-const IDLE: RecState = { id: '', purpose: 'stock', meta: {}, phase: 'idle', pieces: {}, interim: '', seconds: 0, waiting: 0, error: null, engine: 'text' };
+const IDLE: RecState = { id: '', purpose: 'stock', meta: {}, phase: 'idle', pieces: {}, interim: '', seconds: 0, waiting: 0, error: null, engine: 'text', typed: 0 };
 export const textOf = (s: RecState): string =>
   Object.keys(s.pieces).map(Number).sort((a, b) => a - b).map((k) => s.pieces[k]).filter(Boolean).join('\n');
 
@@ -32,7 +34,9 @@ class Recorder {
   /** wenn gesetzt, geht fertiger Text hierhin (Rückfragen-Dialog) statt in die Aufnahme */
   dialog: ((text: string) => void) | null = null;
   transcriber: Transcriber | null = null;
-  prefer: 'auto' | 'browser' = 'auto';
+  prefer: 'auto' | 'browser' | 'keyboard' = 'auto';
+  /** Position des Textes, der gerade im Textfeld steht */
+  private typing: number | null = null;
   ns = 'demo';
   private eng: Engine | null = null;
   private seq = 0;
@@ -82,6 +86,7 @@ class Recorder {
     };
   }
   private make(id: string): Engine | null {
+    if (this.prefer === 'keyboard') return null;
     const next = () => this.seq++;
     if (this.transcriber && this.prefer === 'auto')
       return new ServerEngine(this.events(id), next, this.transcriber, {
@@ -98,13 +103,14 @@ class Recorder {
     this.dialog = null;
     const id = uid();
     this.seq = first ? 1 : 0;
+    this.typing = null;
     this.state = { ...IDLE, id, purpose, meta, phase: 'recording', pieces: first ? { 0: first } : {} };
     this.listen(id);
     this.save();
   }
   private listen(id: string) {
     this.eng = this.make(id);
-    this.set({ engine: this.eng?.name ?? 'text', error: this.eng ? null : MESSAGES.unsupported });
+    this.set({ engine: this.eng?.name ?? 'text', error: this.eng || this.prefer === 'keyboard' ? null : MESSAGES.unsupported });
     void this.eng?.start().catch(() => this.set({ error: MESSAGES.denied, engine: 'text' }));
     clearInterval(this.tick);
     this.tick = setInterval(() => {
@@ -115,8 +121,30 @@ class Recorder {
     const wl = (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock;
     void wl?.request('screen').then((l) => (this.lock = l)).catch(() => {});
   }
+  /**
+   * Text aus dem Textfeld laufend auswerten. Das ganze Feld belegt EINE Position
+   * und wird bei jeder Änderung überschrieben, daher zählt nichts doppelt.
+   */
+  type(text: string) {
+    this.typing ??= this.seq++;
+    this.set({ pieces: { ...this.state.pieces, [this.typing]: text } });
+    this.save();
+  }
+  /** Textfeld abschließen und leeren */
+  seal() {
+    if (this.typing === null) return;
+    this.typing = null;
+    this.set({ typed: this.state.typed + 1 });
+  }
+  /** Tastatur-Mikrofon und App-Mikrofon stören sich gegenseitig: App-Mikrofon freigeben */
+  useKeyboard() {
+    if (this.state.engine === 'text' || this.state.phase !== 'recording') return;
+    void this.close();
+    this.set({ engine: 'text', interim: '', error: null });
+  }
   inject(text: string) {
     if (this.dialog) return this.dialog(text);
+    this.seal();
     this.set({ pieces: { ...this.state.pieces, [this.seq++]: text } });
     this.save();
   }
@@ -201,11 +229,14 @@ class Recorder {
     const d = await kv.get<Pick<RecState, 'id' | 'purpose' | 'meta' | 'pieces' | 'seconds'>>(`draft:${this.ns}`);
     if (!d) return false;
     const audio = await kv.list<{ seq: number; wav: Blob }>(`audio:${d.id}:`);
-    if (!Object.values(d.pieces).some(Boolean) && !audio.length) {
+    // Ohne Server-Erkennung lassen sich Tonstücke nicht nachträglich umwandeln
+    if (!Object.values(d.pieces).some(Boolean) && (!audio.length || !this.transcriber)) {
+      await kv.clear(`audio:${d.id}:`);
       await kv.del(`draft:${this.ns}`);
       return false;
     }
     this.seq = Math.max(-1, ...Object.keys(d.pieces).map(Number), ...audio.map((a) => a.seq)) + 1;
+    this.typing = null;
     this.set({ ...IDLE, ...d, phase: 'paused' });
     if (audio.length && this.transcriber) {
       const e = this.make(d.id);

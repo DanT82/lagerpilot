@@ -27,7 +27,7 @@ export function SettingsPage() {
         <div className="mt-3 grid">
           {([['voiceReplies', 'Antworten der Suche vorlesen'], ['voiceDialog', 'Rückfragen nach der Aufnahme per Sprache stellen']] as const).map(([k, t]) => <label key={k} className="flex min-h-12 items-center gap-3"><input type="checkbox" className="size-6 shrink-0 accent-navy" checked={prefs[k]} onChange={(e) => setPrefs({ [k]: e.target.checked })} />{t}</label>)}
         </div>
-        {cloud && <Field label="Spracherkennung" hint="Automatisch nutzt die eingerichtete Server-Erkennung, sonst die des Browsers.">{(id) => <select id={id} className="field" value={prefs.engine} onChange={(e) => setPrefs({ engine: e.target.value as 'auto' | 'browser' })}><option value="auto">Automatisch (empfohlen)</option><option value="browser">Nur Browser</option></select>}</Field>}
+        {<Field label="Spracherkennung" hint="Automatisch nutzt Deepgram, falls eingerichtet, sonst die Erkennung des Browsers.">{(id) => <select id={id} className="field" value={prefs.engine} onChange={(e) => setPrefs({ engine: e.target.value as 'auto' | 'browser' | 'keyboard' })}><option value="auto">Automatisch (empfohlen)</option><option value="browser">Nur Browser</option><option value="keyboard">Mikrofon der Handytastatur</option></select>}</Field>}
       </Card>
       <Card>
         <H>Ziele und Fristen</H>

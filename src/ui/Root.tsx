@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { kv } from '../data/kv.ts';
 import { Store } from '../data/store.ts';
-import { memberships, remoteFor, sb, transcribe, type Membership } from '../data/supabase.ts';
+import { memberships, remoteFor, sb, serverSpeechReady, transcribe, type Membership } from '../data/supabase.ts';
 import { App } from './App.tsx';
 import type { CloudInfo } from './ctx.tsx';
 import { Btn, Card, Field, Note } from './kit.tsx';
@@ -54,7 +54,10 @@ const Demo = ({ exit }: { exit: (() => void) | null }) => <App store={useStore((
 const ok = (r: { error: unknown }) => { if (r.error) throw r.error; };
 function Cloud({ m, uid }: { m: Membership; uid: string }) {
   const store = useStore(() => new Store(`${m.marketId}:${uid}`, m.name, kv, remoteFor(m.marketId)));
-  const tr = useMemo(() => (wav: Blob, terms: string[]) => transcribe(wav, m.marketId, terms), []);
+  // Server-Erkennung nur benutzen, wenn sie nachweislich eingerichtet ist
+  const [server, setServer] = useState(localStorage.getItem('lp-server') === '1');
+  useEffect(() => { void serverSpeechReady().then((r) => { if (r !== null) { localStorage.setItem('lp-server', r ? '1' : '0'); setServer(r); } }); }, []);
+  const tr = useMemo(() => (server ? (wav: Blob, terms: string[]) => transcribe(wav, m.marketId, terms) : null), [server]);
   const info: CloudInfo = useMemo(() => ({
     market: m.market, role: m.role,
     members: async () => { const r = await sb!.from('members').select('user_id, name, role').eq('market_id', m.marketId).order('name'); ok(r); return (r.data ?? []).map((x) => ({ id: x.user_id, name: x.name, role: x.role, self: x.user_id === uid })); },

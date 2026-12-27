@@ -160,6 +160,7 @@ function Stock({ app }: { app: ReturnType<typeof useApp> }) {
           })}
         </ul>
       </Card>
+      <Heard text={text} />
       <Discard />
     </div>
   );
@@ -219,15 +220,27 @@ function Controls({ paused, onPause, onUndo, onSummary, onDone, doneLabel }: { p
     </div>
   );
 }
+/** Großes Diktierfeld: Die Liste füllt sich schon beim Diktieren über die Handytastatur. */
 export function TypeIn({ placeholder }: { placeholder: string }) {
+  const r = useRec();
   const [t, setT] = useState('');
+  const seen = useRef(r.typed);
+  useEffect(() => {
+    if (seen.current !== r.typed) setT('');
+    seen.current = r.typed;
+  }, [r.typed]);
   return (
-    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (t.trim()) recorder.inject(t); setT(''); }}>
-      <textarea id="typein" aria-label="Text eingeben oder mit der Tastatur diktieren" rows={2} className="field flex-1 resize-none" placeholder={placeholder} value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-      <Btn type="submit" tone="primary" aria-label="Text übernehmen" icon="next" />
+    <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); recorder.seal(); }}>
+      <label htmlFor="typein" className="text-base text-muted">Hier antippen und mit dem Mikrofon der Handytastatur diktieren</label>
+      <div className="flex gap-2">
+        <textarea id="typein" rows={r.engine === 'text' ? 5 : 2} className="field flex-1 resize-none" placeholder={placeholder} value={t} onFocus={() => recorder.useKeyboard()} onChange={(e) => { setT(e.target.value); recorder.type(e.target.value); }} />
+        <Btn type="submit" tone="primary" aria-label="Textfeld leeren und weiter" icon="next" />
+      </div>
     </form>
   );
 }
+/** Zeigt, was wirklich verstanden wurde; hilft beim Aufspüren von Hörfehlern. */
+const Heard = ({ text }: { text: string }) => (text ? <details className="rounded-2xl border border-line bg-card p-4"><summary className="min-h-8 cursor-pointer font-semibold">Verstandener Text</summary><p className="mt-2 whitespace-pre-line text-base text-muted">{text}</p></details> : null);
 function Discard() {
   const [ask, setAsk] = useState(false);
   return ask ? (
@@ -244,7 +257,9 @@ function Catalog() {
   const r = useRec();
   const text = textOf(r);
   const brands = useMemo(() => [...new Set(Object.values(d.articles).map((a) => a.brand))], [d.articles]);
-  const res = useMemo(() => parseCatalog(text, brands), [text, brands]);
+  // Bekannte Hörfehler auch beim Anlegen berichtigen ("Alwi" -> "Albi")
+  const fixed = useMemo(() => d.settings.corrections.reduce((s, c) => s.replace(new RegExp(`(^|[^a-zäöüß])${c.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-zäöüß])`, 'gi'), `$1${c.to}`), text), [text, d.settings.corrections]);
+  const res = useMemo(() => parseCatalog(fixed, brands), [fixed, brands]);
   useEffect(() => {
     if (res.closed && r.phase === 'recording') void recorder.finish(false);
   }, [res.closed, r.phase]);
@@ -259,6 +274,7 @@ function Catalog() {
         {!res.drafts.length && <p className="text-muted">Zum Beispiel: „Neuer Sortimentsblock Albi Säfte. Alle folgenden Artikel sind ein Liter im Tetrapak mit sechs Stück pro Karton. Orange, Multivitamin, Kirsche.“ Mach zwischen den Sorten kurze Pausen.</p>}
         <ul className="divide-y divide-line">{[...res.drafts].reverse().map((x) => <li key={x.key} className="py-2"><span className="text-lg font-semibold">{x.brand} {x.name}</span><span className="block text-base text-muted">{spec(x)}</span></li>)}</ul>
       </Card>
+      <Heard text={text} />
       <Discard />
     </div>
   );

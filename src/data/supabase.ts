@@ -49,6 +49,16 @@ export function remoteFor(marketId: string): Remote {
   };
 }
 
+/** Ist die Serverfunktion eingerichtet? null = gerade nicht feststellbar (kein Netz) */
+export async function serverSpeechReady(): Promise<boolean | null> {
+  try {
+    // Unsere Funktion beantwortet GET mit 405; fehlt sie, meldet Supabase 404
+    return (await fetch(`${url}/functions/v1/transcribe`, { headers: { apikey: key! } })).status === 405;
+  } catch {
+    return null;
+  }
+}
+
 /** Ein Sprachstück an die Serverfunktion schicken; dort liegt der geheime Schlüssel. */
 export async function transcribe(wav: Blob, marketId: string, terms: string[]): Promise<string> {
   const { data } = await sb!.auth.getSession();
@@ -57,7 +67,7 @@ export async function transcribe(wav: Blob, marketId: string, terms: string[]): 
   f.set('market', marketId);
   f.set('terms', JSON.stringify(terms));
   const r = await fetch(`${url}/functions/v1/transcribe`, { method: 'POST', body: f, headers: { apikey: key!, Authorization: `Bearer ${data.session?.access_token ?? ''}` } });
-  if (r.status === 501) throw new Error('not_configured');
+  if (r.status === 501 || r.status === 404) throw new Error('not_configured');
   if (!r.ok) throw new Error(`Spracherkennung: ${r.status}`);
   return ((await r.json()) as { text: string }).text;
 }
