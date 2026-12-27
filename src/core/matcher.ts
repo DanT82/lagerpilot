@@ -1,6 +1,6 @@
 /** Gesprochene Artikelnamen dem Artikelstamm zuordnen. Erfindet nie etwas. */
 import type { Article, Settings } from './types.ts';
-import { norm, similarity, tokenize, wordToNumber, type Tok } from './text.ts';
+import { fixHohesC, norm, similarity, tokenize, wordToNumber, type Tok } from './text.ts';
 
 interface Entry {
   a: Article;
@@ -65,7 +65,7 @@ export function buildIndex(articles: Iterable<Article>, settings: Pick<Settings,
 }
 const hasNumber = (s: string) => s.split(' ').some((t) => wordToNumber(t) !== null);
 
-export const tokenizeFor = (text: string, ix: Index): Tok[] => tokenize(text, ix.protectedPhrases);
+export const tokenizeFor = (text: string, ix: Index): Tok[] => tokenize(fixHohesC(text), ix.protectedPhrases);
 
 /** Bekannte Hörfehler ersetzen, zusammen-/auseinandergeschriebene Wörter angleichen. */
 export function cleanWords(words: string[], ix: Index): string[] {

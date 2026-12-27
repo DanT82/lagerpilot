@@ -1,6 +1,7 @@
 /** Artikelstamm per Sprache: "Neuer Sortimentsblock Albi Säfte. Alle folgenden Artikel sind ..." */
 import type { Article, Unit } from './types.ts';
-import { norm, tokenize, type Tok } from './text.ts';
+import { fixHohesC, norm, similarity, tokenize, type Tok } from './text.ts';
+import { KNOWN_BRANDS } from './brands.ts';
 
 export interface Draft {
   key: string;
@@ -21,6 +22,8 @@ export interface CatalogResult {
 }
 
 const MODIFIER = /^(naturtrüb|naturtrübe|naturtrüber|trüb|trübe|klar|klare|klarer|rot|rote|roter|weiß|weiss|weiße|mild|milde|milder|light|zero|zuckerfrei|zuckerreduziert|ohne|mit|zucker|fruchtfleisch|direktsaft|nektar|saft|schorle|sanft|still|medium|classic|classik|spritzig|natur|feinherb|alkoholfrei|bio|plus|extra|stark|dunkel|hell|gold|vitamin|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|koffeinfrei|sauer|süß|herb|fein|premium|original)$/;
+/** Sorten, die für sich allein stehen und keine Frucht sind */
+const HEAD = /^(pils|pilsener|radler|weizen|hefeweizen|weißbier|helles|export|kellerbier|landbier|malz|malzbier|vanille|cherry|original|cola|spezi|lemon|mix|classic|medium|naturell|zitronenlimonade|orangenlimonade|zero|light)$/;
 const JOINER = /^(ohne|mit)$/;
 const CATEGORY: [RegExp, string][] = [
   [/^(säfte|saft|fruchtsäfte|nektar|nektare|direktsäfte)$/, 'Saft'],
@@ -47,9 +50,13 @@ interface Attrs {
 }
 
 const title = (s: string) =>
-  s.split(' ').map((w, i) => (i > 0 && MODIFIER.test(w) && !/^(zero|light|gold|bio|saft|nektar|schorle|direktsaft|zucker|fruchtfleisch|vitamin|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|original|classic)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+  s.split(' ').map((w, i) => (i > 0 && /^(und|mit|ohne)$/.test(w) ? w : i > 0 && MODIFIER.test(w) && !/^(zero|light|gold|bio|saft|nektar|schorle|direktsaft|zucker|fruchtfleisch|vitamin|vitamine|eisen|calcium|kalzium|magnesium|kohlensäure|koffein|original|classic)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 
-export function parseCatalog(text: string, knownBrands: string[] = [], start: { brand?: string; block?: string; group?: string } = {}): CatalogResult {
+export function parseCatalog(text: string, ownBrands: string[] = [], start: { brand?: string; block?: string; group?: string } = {}): CatalogResult {
+  // Eigene Marken zuerst: deren Schreibweise gilt
+  const knownBrands = [...new Map([...KNOWN_BRANDS, ...ownBrands].map((b) => [norm(b), b])).values()];
+  const brandWords = knownBrands.map((b) => ({ b, w: norm(b).split(' ') })).filter((x) => x.w[0]).sort((x, y) => y.w.length - x.w.length);
+  text = fixHohesC(text);
   const toks = tokenize(text.replace(/\bnächster artikel\b|\bneuer artikel\b/gi, '\n'), knownBrands.map(norm).filter((b) => /\d/.test(b) && b.includes(' ')));
   const drafts: Draft[] = [];
   let brand = start.brand ?? '';
@@ -57,6 +64,7 @@ export function parseCatalog(text: string, knownBrands: string[] = [], start: { 
   let group = start.group ?? '';
   let shared: Attrs = {};
   let closed = false;
+  let brandEnd = -1;
   let seq = 0;
   let i = 0;
   const w = (k: number) => {
@@ -64,6 +72,14 @@ export function parseCatalog(text: string, knownBrands: string[] = [], start: { 
     return t?.t === 'word' ? t.w : '';
   };
   const sep = (k: number) => k >= toks.length || toks[k].t === 'sep';
+  /** Beginnt hier ein bekannter Markenname? Auch leicht verhört ("Valencina"). */
+  const brandHere = (k: number): { b: string; n: number } | null => {
+    for (const x of brandWords) if (x.w.every((q, j) => w(k + j) === q)) return { b: x.b, n: x.w.length };
+    const x = w(k);
+    if (x.length < 6 || FLAVOR.test(x) || HEAD.test(x) || MODIFIER.test(x)) return null;
+    const near = brandWords.find((y) => y.w.length === 1 && y.w[0].length >= 6 && similarity(x, y.w[0]) >= 0.8);
+    return near ? { b: near.b, n: 1 } : null;
+  };
   const displayBrand = (raw: string) => knownBrands.find((b) => norm(b) === raw) ?? title(raw);
 
   /** Eigenschaften ab Position k lesen; liefert neue Position. */
@@ -173,9 +189,16 @@ export function parseCatalog(text: string, knownBrands: string[] = [], start: { 
       const isBlock = !/^(marke|hersteller)$/.test(head);
       let k = h + (head === 'sortiments' ? 2 : 1);
       const words: string[] = [];
-      while (!sep(k) && toks[k].t === 'word' && !/^(alle|ab|jeweils)$/.test(w(k))) words.push(w(k++));
+      const hb = brandHere(k);
+      if (hb) {
+        // Bekannte Marke: danach folgen höchstens noch Warengruppen ("Säfte"), alles weitere sind Artikel
+        words.push(...norm(hb.b).split(' '));
+        k += hb.n;
+        while (CATEGORY.some(([re]) => re.test(w(k))) && !(w(k) === 'cola' && /^coca/.test(norm(hb.b)))) words.push(w(k++));
+      } else while (!sep(k) && toks[k].t === 'word' && !/^(alle|ab|jeweils)$/.test(w(k))) words.push(w(k++));
       const rest = words.filter((x) => {
         const c = CATEGORY.find(([re]) => re.test(x));
+        if (hb && norm(hb.b).split(' ').includes(x)) return true;
         // "Coca Cola" ist eine Marke, keine Warengruppe
         if (c && words.length > 1 && !(x === 'cola' && words[0] === 'coca')) {
           group = c[1];
@@ -183,7 +206,7 @@ export function parseCatalog(text: string, knownBrands: string[] = [], start: { 
         }
         return true;
       });
-      brand = displayBrand(rest.join(' '));
+      brand = hb ? hb.b : displayBrand(rest.join(' '));
       if (isBlock) block = [brand, ...words.filter((x) => !rest.includes(x)).map(title)].join(' ').trim();
       shared = {};
       i = k;
@@ -215,10 +238,35 @@ export function parseCatalog(text: string, knownBrands: string[] = [], start: { 
       i++;
       continue;
     }
+    // "Hohes C Orange": Marke steht direkt vor der Sorte und gilt auch für die folgenden Sorten
+    const bh = brandHere(i);
+    if (bh) {
+      if (brand !== bh.b) {
+        brand = bh.b;
+        if (!norm(block).startsWith(norm(brand))) block = brand;
+      }
+      i += bh.n;
+      brandEnd = i;
+      continue;
+    }
+    // Unbekannte Wörter direkt vor einer Sorte gehören dazu ("Rabenhof Orange", "milde Orange")
+    let pre = 0;
+    while (pre < 4 && w(i + pre) && !FLAVOR.test(w(i + pre)) && !HEAD.test(w(i + pre)) && !JOINER.test(w(i + pre)) && !(pre && brandHere(i + pre))) pre++;
+    if (pre && pre < 4 && FLAVOR.test(w(i + pre))) {
+      const lead = Array.from({ length: pre }, (_, j) => w(i + j));
+      if (!brand && !lead.every((x) => MODIFIER.test(x))) {
+        const cut = lead.findIndex((x) => MODIFIER.test(x));
+        const own = cut > 0 ? lead.slice(0, cut) : lead;
+        brand = displayBrand(own.join(' '));
+        block ||= brand;
+        i += own.length;
+        continue;
+      }
+    } else pre = 0;
     // Artikelname: Hauptwort plus Zusätze ("Apfel naturtrüb")
-    const words = [t.w];
-    let k = i + 1;
-    if (JOINER.test(t.w) && w(k)) words.push(w(k++));
+    const words = Array.from({ length: pre + 1 }, (_, j) => w(i + j));
+    let k = i + pre + 1;
+    if (!pre && JOINER.test(t.w) && w(k)) words.push(w(k++));
     while (!sep(k) && toks[k].t === 'word') {
       const x = w(k);
       if (JOINER.test(x) && w(k + 1) && !PACKAGING[w(k + 1)]) {
@@ -227,10 +275,12 @@ export function parseCatalog(text: string, knownBrands: string[] = [], start: { 
         continue;
       }
       if (!MODIFIER.test(x) || PACKAGING[x] || x === 'mit') break;
+      // "Apfel klar rote Traube": gebeugtes Wort gehört zur nächsten Sorte
+      if (/^(rote|weiße|milde|klare|trübe|naturtrübe)$/.test(x) && FLAVOR.test(w(k + 1))) break;
       words.push(x);
       k++;
     }
-    const bounded = i === 0 || toks[i - 1].t === 'sep' ? boundedEnd(toks, k) : -1;
+    const bounded = i === 0 || toks[i - 1].t === 'sep' || brandEnd === i ? boundedEnd(toks, k, brandWords.map((x) => x.w)) : -1;
     if (bounded > k) {
       // Klar durch Satzzeichen oder Pause begrenzt: als EIN Name lesen ("Tea Fruit Pfirsich")
       while (k < bounded) words.push(w(k++));
@@ -253,11 +303,13 @@ const FLAVOR = /^(orange|orangen|multivitamin|multi|kirsche|sauerkirsche|banane|
  * "Orange, Mango Maracuja, ..." -> Mango Maracuja ist EIN Artikel.
  * In einem Atemzug ohne Satzzeichen ("orange multivitamin kirsche") wird dagegen je Sorte getrennt.
  */
-function boundedEnd(toks: Tok[], k: number): number {
+function boundedEnd(toks: Tok[], k: number, brands: string[][]): number {
   let j = k;
   while (toks[j]?.t === 'word') {
     const x = (toks[j] as { w: string }).w;
     if (PACKAGING[x] || GLUE.test(x)) return -1;
+    // Beginnt eine weitere Marke, ist es kein einzelner Name
+    if (brands.some((b) => b.every((q, n) => (toks[j + n] as { w?: string })?.w === q))) return -1;
     j++;
   }
   const end = toks[j];

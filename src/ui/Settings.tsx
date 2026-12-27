@@ -60,11 +60,14 @@ export function SettingsPage() {
         </Card>
       )}
       {cloud && <Btn tone="danger" onClick={() => void cloud.signOut()}>Abmelden</Btn>}
-      <p className="text-center text-sm text-muted">LagerPilot 1.0{cloud && ` · ${cloud.market}`}</p>
+      <p className="text-center text-sm text-muted">LagerPilot 1.0{BUILD}{cloud && ` · ${cloud.market}`}</p>
       {reset && <Modal title="Demo zurücksetzen" onClose={() => setReset(false)}><p className="mb-3">Deine Änderungen in der Demo gehen verloren.</p><div className="grid gap-2"><Btn tone="primary" onClick={() => void store.resetDemo().then(() => { setReset(false); toast('Beispieldaten geladen'); })}>Beispieldaten neu laden</Btn><Btn tone="danger" onClick={() => void store.emptyDemo().then(() => { setReset(false); toast('Demo ist leer'); app.go('dashboard'); })}>Ganz leer starten</Btn></div></Modal>}
     </div>
   );
 }
+declare const __BUILD__: string | undefined;
+/** Zeitpunkt des Baus, damit man sieht, ob ein Update angekommen ist */
+const BUILD = typeof __BUILD__ === 'string' ? `, Stand ${fmtDate(__BUILD__)}` : '';
 const ROLE: Record<string, string> = { admin: 'Leitung (Administrator)', deputy: 'Stellvertretung', viewer: 'Nur lesen' };
 function Team({ cloud }: { cloud: CloudInfo }) {
   const { toast } = useApp();

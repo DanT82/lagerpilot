@@ -188,3 +188,6 @@ export function similarity(q: string, a: string): number {
 }
 
 export const fmtNum = (n: number): string => n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+
+/** Häufiger Hörfehler: "hohes Zeh", "hohe C" -> "Hohes C" */
+export const fixHohesC = (s: string): string => s.replace(/\bhohe[sn]?[\s-]+(?:c|ce|zeh|zee|see|tse)\b/gi, 'Hohes C');

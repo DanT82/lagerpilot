@@ -118,3 +118,4 @@ eq('7x Albi Orange', { 'Albi Orange': 7 });
 eq('sechs hohe C Orange', { 'Hohes C Orange': 6 });
 eq('fünf Albi Banane, sieben Albi Orange, nein, doch nicht', { 'Albi Banane': 5 });
 eq('sieben Album Orange', {}, 1);
+eq('sechs hohes Zeh Orange', { 'Hohes C Orange': 6 });

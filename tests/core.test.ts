@@ -61,3 +61,21 @@ test('Weitere Suchfragen aus Abschnitt 16', () => {
   assert.match(q('Wo steht Albi Apfel?').text, /^Meinst du/);
   assert.match(q('wo ist cola zero').text, /11 Packungen/);
 });
+
+const names = (t: string) => parseCatalog(t).drafts.map((x) => `${x.brand}|${x.name}`);
+const cat = (t: string, m: string[]) => test('Einsprechen: ' + t.replace(/\n/g, ' / '), () => assert.deepEqual(names(t), m));
+cat('Hohes C Orange', ['Hohes C|Orange']);
+cat('hohes c orange hohes c multivitamin hohes c apfel', ['Hohes C|Orange', 'Hohes C|Multivitamin', 'Hohes C|Apfel']);
+cat('Hohes C Orange, Hohes C Orange mild, Granini Kirsche.', ['Hohes C|Orange', 'Hohes C|Orange mild', 'Granini|Kirsche']);
+cat('Hohes C Orange, Multivitamin, Apfel', ['Hohes C|Orange', 'Hohes C|Multivitamin', 'Hohes C|Apfel']);
+cat('Hohes C\nOrange\nhohe C milde Orange', ['Hohes C|Orange', 'Hohes C|Milde Orange']);
+cat('hohes zeh orange', ['Hohes C|Orange']);
+cat('Hohes C Orange 1 Liter PET Flasche, Hohes C Multivitamin 1 Liter', ['Hohes C|Orange', 'Hohes C|Multivitamin']);
+cat('neuer sortimentsblock hohes c orange multivitamin apfel', ['Hohes C|Orange', 'Hohes C|Multivitamin', 'Hohes C|Apfel']);
+cat('Valencina Orange, Punica Tea und Fruit Pfirsich', ['Valensina|Orange', 'Punica|Tea und Fruit Pfirsich']);
+cat('Musterhof Orange, Musterhof Apfel naturtrüb', ['Musterhof|Orange', 'Musterhof|Apfel naturtrüb']);
+cat('musterhof apfel klar rote traube birne', ['Musterhof|Apfel klar', 'Musterhof|Rote Traube', 'Musterhof|Birne']);
+cat('Krombacher Pils, Krombacher Radler alkoholfrei, Veltins Pilsener', ['Krombacher|Pils', 'Krombacher|Radler alkoholfrei', 'Veltins|Pilsener']);
+cat('coca cola zero coca cola light coca cola original', ['Coca-Cola|Zero', 'Coca-Cola|Light', 'Coca-Cola|Original']);
+cat('Coca-Cola Zero 1,5 Liter, Fanta Orange 1,5 Liter, Sprite Zero 1,5 Liter', ['Coca-Cola|Zero', 'Fanta|Orange', 'Sprite|Zero']);
+cat('Neuer Sortimentsblock Coca-Cola. Original, Zero, Vanille, Cherry Zero.', ['Coca-Cola|Original', 'Coca-Cola|Zero', 'Coca-Cola|Vanille', 'Coca-Cola|Cherry Zero']);
