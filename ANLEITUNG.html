@@ -1,0 +1,156 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LagerPilot einrichten</title><style>body{font:17px/1.6 system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:24px 16px;color:#0f1f38}h1,h2{line-height:1.2;color:#12305a}h2{margin-top:2em}code{background:#eef1f5;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}td,th{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid #d5dde8}li{margin:.4em 0}</style><h1>LagerPilot einrichten</h1>
+<p>Du brauchst einen Computer mit Browser und etwa eine Stunde. Programme musst du nicht installieren. Mach die Schritte der Reihe nach.</p>
+<p><strong>Zuerst ausprobieren:</strong> Die Demo läuft ohne diese Einrichtung. Erst wenn du mit echten Daten und Philipp gemeinsam arbeiten willst, brauchst du die Schritte unten.</p>
+<p><strong>Vorher klären:</strong> Die App speichert betriebliche Bestände, Vornamen und E-Mail-Adressen bei externen Diensten. Hol dir dafür vor dem Echtbetrieb das Okay deiner Marktleitung und der für Datenschutz zuständigen Stelle.</p>
+<h2>1. Datenbank anlegen (Supabase)</h2>
+<ol>
+<li>Auf <a href="https://supabase.com">https://supabase.com</a> ein Konto anlegen und <strong>New project</strong> wählen.</li>
+<li>Als Region <strong>Central EU (Frankfurt)</strong> wählen. Das Datenbankpasswort sicher aufheben.</li>
+<li>Links <strong>SQL Editor</strong> öffnen, <strong>New query</strong> wählen.</li>
+<li>Den ganzen Inhalt der Datei <code>supabase/migrations/001_lagerpilot.sql</code> hineinkopieren und auf <strong>Run</strong> klicken. Es muss „Success“ erscheinen.</li>
+</ol>
+<h2>2. Zugänge für dich und Philipp</h2>
+<ol>
+<li>Unter <strong>Authentication &gt; Sign In / Providers</strong> die Option <strong>Allow new users to sign up</strong> ausschalten. Sonst könnte sich jeder registrieren.</li>
+<li>Unter <strong>Authentication &gt; Users</strong> auf <strong>Add user &gt; Create new user</strong> gehen. Deine E-Mail und ein langes Passwort eintragen, <strong>Auto Confirm User</strong> anhaken.</li>
+<li>Dasselbe für Philipp.</li>
+</ol>
+<h2>3. App veröffentlichen (GitHub Pages)</h2>
+<ol>
+<li>Auf <a href="https://github.com">https://github.com</a> ein Konto anlegen und ein neues Repository <code>lagerpilot</code> erstellen. Beim kostenlosen Konto muss es <strong>Public</strong> sein. Der Programmcode ist dann öffentlich sichtbar, deine Daten und Passwörter nicht.</li>
+<li><strong>Uploading an existing file</strong> anklicken. Den <em>Inhalt</em> des entpackten Ordners hineinziehen und mit <strong>Commit changes</strong> bestätigen.</li>
+<li>Prüfen, ob der Ordner <code>.github</code> dabei ist. Auf dem Mac ist er versteckt (Einblenden mit Cmd + Shift + Punkt).</li>
+<li>In Supabase unter <strong>Project Settings &gt; API Keys</strong> zwei Werte holen: die Projekt-URL und den <strong>publishable</strong> (oder <strong>anon</strong>) Schlüssel. Den Schlüssel <strong>secret</strong> oder <strong>service_role</strong> niemals irgendwo eintragen.</li>
+<li>In GitHub unter <strong>Settings &gt; Secrets and variables &gt; Actions &gt; Variables</strong> zwei Variablen anlegen:<ul>
+<li><code>VITE_SUPABASE_URL</code> mit der Projekt-URL</li>
+<li><code>VITE_SUPABASE_ANON_KEY</code> mit dem publishable- oder anon-Schlüssel</li>
+</ul>
+</li>
+<li>Unter <strong>Settings &gt; Pages</strong> bei <strong>Source</strong> die Option <strong>GitHub Actions</strong> wählen.</li>
+<li>Unter <strong>Actions</strong> den Ablauf <strong>Veröffentlichen</strong> öffnen und <strong>Run workflow</strong> drücken. Nach wenigen Minuten steht dort die Adresse deiner App.</li>
+<li>In Supabase unter <strong>Authentication &gt; URL Configuration</strong> diese Adresse als <strong>Site URL</strong> eintragen. Das braucht „Passwort vergessen“.</li>
+</ol>
+<h2>4. Verlässliche Spracherkennung (empfohlen)</h2>
+<p>Ohne diesen Schritt nutzt die App die Erkennung des Browsers. Die reicht zum Testen, bricht aber auf Handys öfter ab.</p>
+<ol>
+<li>Auf <a href="https://deepgram.com">https://deepgram.com</a> ein Konto anlegen und einen API-Schlüssel erzeugen.</li>
+<li>In Supabase unter <strong>Edge Functions</strong> auf <strong>Deploy a new function &gt; Via Editor</strong> gehen. Name: <code>transcribe</code>.</li>
+<li>Den Beispielcode löschen, den Inhalt von <code>supabase/functions/transcribe/index.ts</code> einfügen und <strong>Deploy</strong> drücken.</li>
+<li>In den Einstellungen der Funktion <strong>Verify JWT</strong> ausschalten. Die Funktion prüft Anmeldung und Schreibrecht selbst.</li>
+<li>Unter <strong>Edge Functions &gt; Secrets</strong> den Eintrag <code>DEEPGRAM_API_KEY</code> mit deinem Schlüssel anlegen. Der Schlüssel bleibt auf dem Server und ist in der App nicht sichtbar.</li>
+</ol>
+<h2>5. Erster Start</h2>
+<ol>
+<li>Die Adresse am Handy öffnen und anmelden.</li>
+<li>Markt anlegen und deinen Vornamen eintragen. Du bist damit Administrator.</li>
+<li><strong>Mehr &gt; Einstellungen &gt; Team</strong>: Philipp mit seiner E-Mail als Stellvertretung freigeben. Danach meldet er sich an.</li>
+<li>App auf den Startbildschirm legen. iPhone: in Safari <strong>Teilen &gt; Zum Home-Bildschirm</strong>. Android: in Chrome Menü <strong>App installieren</strong>.</li>
+</ol>
+<h2>6. Praxistest im Saftsortiment</h2>
+<ol>
+<li>Mikrofon antippen, <strong>Artikelstamm aufnehmen</strong>. Pro Marke ein Satz: „Neuer Sortimentsblock Albi Säfte. Alle folgenden Artikel sind ein Liter im Tetrapak mit sechs Stück pro Karton. Orange … Multivitamin … Kirsche.“ Zwischen den Sorten kurz Luft holen.</li>
+<li>Vorschau prüfen und speichern. Mit dem Verbinden-Zeichen machst du aus zwei erkannten Artikeln einen.</li>
+<li>Am Rolli: Mikrofon antippen, „Rolli eins“, dann alles diktieren, „Rolli abgeschlossen“.</li>
+<li>Rückfragen per Sprache oder Tippen beantworten, speichern.</li>
+<li><strong>Bestandskontrolle</strong> starten, am Regal „Albi Orange sechzehn“ sagen und mit dem MDE-Gerät vergleichen.</li>
+</ol>
+<p>Wenn ein Name öfter falsch verstanden wird: <strong>Einstellungen &gt; Hörfehler</strong> eintragen oder beim Artikel eine weitere Bezeichnung ergänzen.</p>
+<h2>Sprachbefehle</h2>
+<table>
+<thead>
+<tr>
+<th>Du sagst</th>
+<th>Es passiert</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>„Rolli eins starten“</td>
+<td>wählt den Rolli</td>
+</tr>
+<tr>
+<td>„Sieben Albi Orange“ oder „Albi Orange sieben“</td>
+<td>sieben Stück dazu</td>
+</tr>
+<tr>
+<td>„Albi Orange noch drei dazu“</td>
+<td>drei mehr</td>
+</tr>
+<tr>
+<td>„Korrektur Albi Orange zwölf“</td>
+<td>genau zwölf</td>
+</tr>
+<tr>
+<td>„nein, acht“</td>
+<td>letzte Menge ist acht</td>
+</tr>
+<tr>
+<td>„Zwei Kartons Albi Multi“</td>
+<td>rechnet mit der hinterlegten Verpackungseinheit</td>
+</tr>
+<tr>
+<td>„Zwei Kartons und drei Stück …“</td>
+<td>rechnet beides zusammen</td>
+</tr>
+<tr>
+<td>„Letzten Artikel löschen“</td>
+<td>nimmt die letzte Position zurück</td>
+</tr>
+<tr>
+<td>„Pause“ und „Weiter“</td>
+<td>ignoriert alles dazwischen</td>
+</tr>
+<tr>
+<td>„Zusammenfassung“</td>
+<td>liest vor</td>
+</tr>
+<tr>
+<td>„Rolli abgeschlossen“</td>
+<td>wertet aus</td>
+</tr>
+<tr>
+<td>„Speichern“</td>
+<td>speichert</td>
+</tr>
+</tbody></table>
+<h2>Dienste und Kosten im Monat</h2>
+<table>
+<thead>
+<tr>
+<th>Dienst</th>
+<th>Wofür</th>
+<th>Kosten</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GitHub Pages</td>
+<td>liefert die App aus</td>
+<td>0 € bei öffentlichem Repository</td>
+</tr>
+<tr>
+<td>Supabase Free</td>
+<td>Datenbank, Anmeldung</td>
+<td>0 $; Projekt pausiert nach einer Woche ohne Nutzung</td>
+</tr>
+<tr>
+<td>Supabase Pro (optional)</td>
+<td>keine Pause, automatische Sicherungen</td>
+<td>ab 25 $</td>
+</tr>
+<tr>
+<td>Deepgram</td>
+<td>Spracherkennung, Verarbeitung in der EU</td>
+<td>rund 0,006 bis 0,009 $ je Minute; Startguthaben 200 $</td>
+</tr>
+</tbody></table>
+<p>Rechenbeispiel Deepgram: 20 Rollis, je 3 Minuten, zweimal pro Woche sind rund 520 Minuten im Monat, also etwa 3 bis 5 $. Es wird nur Sprache verschickt, keine Stille. Stand der Preise: Dezember 2026.</p>
+<p>Vercel geht technisch auch, der kostenlose Tarif ist dort aber nur für private, nicht gewerbliche Nutzung erlaubt.</p>
+<h2>Sicherung</h2>
+<p>Im kostenlosen Supabase-Tarif gibt es keine automatische Sicherung. Tippe deshalb einmal pro Woche auf <strong>Einstellungen &gt; Komplette Sicherung</strong>.</p>
+<h2>Wenn etwas klemmt</h2>
+<ul>
+<li><strong>Mikrofon reagiert nicht:</strong> Freigabe im Browser prüfen. Du kannst jederzeit ins Textfeld tippen oder das Mikrofon deiner Tastatur nutzen.</li>
+<li><strong>„Offline, 3 gesichert“:</strong> Drei Änderungen liegen sicher auf dem Handy und gehen automatisch raus, sobald wieder Netz da ist. Bis dahin die Browserdaten nicht löschen und dich nicht abmelden.</li>
+<li><strong>App lässt sich nach Pause nicht laden:</strong> Im Supabase-Dashboard das Projekt mit <strong>Restore</strong> aufwecken.</li>
+<li><strong>Veröffentlichung in GitHub schlägt fehl:</strong> Den roten Schritt öffnen und mir den Text der Fehlermeldung schicken.</li>
+</ul>
+</html>
