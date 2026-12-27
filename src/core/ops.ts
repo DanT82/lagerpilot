@@ -7,6 +7,7 @@ import { emptyData, sum, uid, type AppData, type Article, type CheckLine, type C
 export type Op = { id: string; at: string; by: string } & (
   | { kind: 'article'; row: Article }
   | { kind: 'articles'; rows: Article[] }
+  | { kind: 'articles_delete'; ids: string[] }
   | { kind: 'rolli'; row: Omit<Rolli, 'items' | 'countedAt' | 'countedBy'>; expected: number }
   | { kind: 'rolli_delete'; rolliId: string; deleted: boolean }
   | {
@@ -81,6 +82,17 @@ export function applyOp(d: AppData, op: Op): AppData {
         const cur = articles[row.id];
         if (cur && cur.version !== row.version) throw new OpError('conflict', `„${row.brand} ${row.name}“ wurde inzwischen geändert.`);
         articles[row.id] = { ...row, version: row.version + 1, updatedAt: op.at };
+      }
+      return { ...d, articles };
+    }
+    case 'articles_delete': {
+      const articles = { ...d.articles };
+      for (const id of op.ids) {
+        const a = articles[id];
+        if (!a) continue;
+        // Mit Bestand oder Historie nur ausblenden, damit alte Aufnahmen lesbar bleiben
+        if (articleInUse(d, id)) articles[id] = { ...a, active: false, version: a.version + 1, updatedAt: op.at };
+        else delete articles[id];
       }
       return { ...d, articles };
     }
@@ -170,6 +182,8 @@ export function applyOp(d: AppData, op: Op): AppData {
   }
 }
 
+export const articleInUse = (d: AppData, id: string): boolean =>
+  Object.values(d.rollis).some((r) => r.items[id]) || Object.values(d.checks).some((c) => c.lines[id]) || d.recordings.some((r) => id in r.after || id in r.lines);
 export const lastBy = (d: AppData, rolliId: string): string => [...d.recordings].reverse().find((r) => r.rolliId === rolliId)?.by ?? 'jemand anderem';
 export const activeRollis = (d: AppData): Rolli[] => Object.values(d.rollis).filter((r) => !r.deletedAt).sort((a, b) => a.number - b.number);
 export const inScope = (r: Rolli, scope: string): boolean => !scope || r.group === scope;

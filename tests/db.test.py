@@ -72,6 +72,16 @@ check('3: Regalwert gespeichert', snap('daniel', m)['checks']['c1']['lines']['o'
 op('daniel', m, kind='rolli_delete', rolliId='r1', deleted=True)
 s = snap('daniel', m)
 check('13: Historie nach Löschen vorhanden', s['rollis']['r1']['deletedAt'] and any(x['rolliId'] == 'r1' for x in s['recordings']))
+# Artikel löschen
+op('daniel', m, kind='articles', rows=[art('w1', 'Weg eins', 6), art('w2', 'Weg zwei', 6)])
+check('Leser darf nicht löschen', 'LP_DENIED' in op('lesen', m, False, kind='articles_delete', ids=['w1']))
+op('fremd', m2, kind='articles_delete', ids=['w1', 'o'])
+check('Fremder Markt löscht nichts bei uns', 'w1' in snap('daniel', m)['articles'])
+op('philipp', m, kind='articles_delete', ids=['w1', 'w2', 'o'])
+s = snap('daniel', m)
+check('Unbenutzte Artikel gelöscht, benutzte nur ausgeblendet', 'w1' not in s['articles'] and 'w2' not in s['articles'] and s['articles']['o']['active'] is False and s['rollis']['r7']['items']['o'] == 12)
+op('daniel', m, kind='articles', rows=[art('w1', 'Weg eins', 6, 1)])
+check('Rückgängig nach dem Löschen', 'w1' in snap('daniel', m)['articles'])
 # Rechte
 check('Leser darf lesen, nicht schreiben', snap('lesen', m)['articles'] and 'LP_DENIED' in op('lesen', m, False, kind='rolli_delete', rolliId='r7', deleted=True))
 check('Stellvertretung darf Einstellungen nicht ändern', 'LP_DENIED' in op('philipp', m, False, kind='settings', settings={}))

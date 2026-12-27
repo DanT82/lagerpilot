@@ -81,3 +81,14 @@ test('Aktualität: grün bis 3, orange 4 bis 7, rot darüber, grau ohne Aufnahme
   assert.deepEqual([0, 3, 4, 7, 8].map((n) => ageOf(at(n), s, now).age), ['fresh', 'fresh', 'aging', 'aging', 'stale']);
   assert.equal(ageOf(null, s).age, 'none');
 });
+
+test('Artikel löschen: unbenutzte weg, benutzte ausgeblendet, rückgängig möglich', () => {
+  const d = demoData();
+  const M = 'demo-a-albi-maracuja';
+  const n = go(d, { kind: 'articles_delete', ids: [M, A] });
+  assert.equal(n.articles[M], undefined);
+  assert.equal(n.articles[A].active, false);
+  assert.equal(total(n), total(d));
+  const u = go(n, { kind: 'articles', rows: [d.articles[M], { ...n.articles[A], active: true }] });
+  assert.ok(u.articles[M].active && u.articles[A].active);
+});

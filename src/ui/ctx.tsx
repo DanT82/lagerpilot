@@ -41,7 +41,7 @@ export interface Ctx {
   page: Page;
   param: string | null;
   go(p: Page, param?: string | null): void;
-  toast(msg: string, tone?: 'ok' | 'bad'): void;
+  toast(msg: string, tone?: 'ok' | 'bad', undo?: () => void): void;
   /** Änderung ausführen; zeigt Fehler verständlich an. true = auf dem Gerät gesichert */
   run(op: NewOp, done?: string): Promise<boolean>;
   save(sheets: Sheet[], name: string): Promise<void>;

@@ -21,8 +21,28 @@ export function filterArticles(list: Article[], q: string): Article[] {
 }
 const byShelf = (a: Article, b: Article) => a.brand.localeCompare(b.brand, 'de') || (a.shelfOrder ?? 1e9) - (b.shelfOrder ?? 1e9) || a.name.localeCompare(b.name, 'de');
 
+/** Löschen ohne Nachfrage, dafür mit "Rückgängig" */
+function useDelete() {
+  const { store, run, toast } = useApp();
+  return async (ids: string[]) => {
+    const old = ids.map((id) => store.state.data.articles[id]).filter(Boolean);
+    if (!old.length || !(await run({ kind: 'articles_delete', ids }))) return false;
+    const now = store.state.data.articles;
+    const hidden = old.filter((a) => now[a.id]).length;
+    const t = old.length === 1 ? `${articleLabel(old[0])} ${hidden ? 'ausgeblendet' : 'gelöscht'}` : `${old.length} Artikel gelöscht${hidden ? `, davon ${hidden} mit Bestand nur ausgeblendet` : ''}`;
+    toast(t, 'ok', () => {
+      const cur = store.state.data.articles;
+      void run({ kind: 'articles', rows: old.map((a) => (cur[a.id] ? { ...cur[a.id], active: a.active } : a)) }, 'Wiederhergestellt');
+    });
+    return true;
+  };
+}
+
 export function ArticlesPage() {
   const { d, canWrite, record, save } = useApp();
+  const del = useDelete();
+  const [sel, setSel] = useState<Set<string> | null>(null);
+  const flip = (ids: string[], on: boolean) => setSel((v) => { const n = new Set(v); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; });
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<Article | null>(null);
   const [off, setOff] = useState(false);
@@ -37,22 +57,29 @@ export function ArticlesPage() {
         {canWrite && <Btn icon="plus" aria-label="Artikel von Hand anlegen" onClick={() => setEdit(blankArticle())} />}
         <Btn icon="file" aria-label="Als Excel-Datei speichern" onClick={() => void save(exports.articles(d), 'LagerPilot Artikelstamm')} />
       </div>
+      {canWrite && list.length > 0 && (sel ? (
+        <div className="sticky top-16 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-2 shadow-lg">
+          <Btn className="flex-1" onClick={() => flip(list.map((a) => a.id), !list.every((a) => sel.has(a.id)))}>{list.every((a) => sel.has(a.id)) ? 'Keine' : 'Alle'}</Btn>
+          <Btn tone="danger" icon="trash" className="flex-1" disabled={!sel.size} onClick={async () => { if (await del([...sel])) setSel(null); }}>{sel.size} löschen</Btn>
+          <Btn icon="x" aria-label="Auswahl beenden" onClick={() => setSel(null)} />
+        </div>
+      ) : <Btn tone="quiet" icon="tick" className="justify-self-start px-0!" onClick={() => setSel(new Set())}>Mehrere auswählen und löschen</Btn>)}
       {!all.length && <Empty>Noch keine Artikel. Sprich sie am Regal ein, das dauert pro Sortimentsblock nur einen Satz.</Empty>}
       {all.length > 0 && !list.length && <Empty>Kein Treffer für „{q}“.</Empty>}
       {brands.map((b) => (
         <Card key={b} className="py-2!">
-          <h2 className="border-b border-line py-2 text-xl font-bold">{b}</h2>
+          <h2 className="flex min-h-12 items-center justify-between border-b border-line text-xl font-bold">{b}{sel && <Tick label={`Alle von ${b}`} on={list.filter((a) => a.brand === b).every((a) => sel.has(a.id))} set={(on) => flip(list.filter((a) => a.brand === b).map((a) => a.id), on)} />}</h2>
           <ul className="divide-y divide-line">
             {list.filter((a) => a.brand === b).map((a) => {
               const n = stockOf(d, a.id).total;
               return (
-                <li key={a.id}>
-                  <button type="button" className="flex min-h-14 w-full items-center gap-3 py-2 text-left" onClick={() => setEdit(a)}>
+                <li key={a.id} className="flex items-center gap-1">
+                  <button type="button" className="flex min-h-14 flex-1 items-center gap-3 py-2 text-left" onClick={() => (sel ? flip([a.id], !sel.has(a.id)) : setEdit(a))}>
                     <span className="min-w-0 flex-1"><span className="block text-lg font-semibold leading-snug">{a.name}</span><span className="block text-base text-muted">{[sizeLabel(a), a.packaging, a.unitsPerPack ? `VE ${a.unitsPerPack}` : 'VE unbekannt'].filter(Boolean).join(' · ')}</span></span>
                     {!a.active && <Badge>Inaktiv</Badge>}
                     {n > 0 && <span className="num font-bold">{nf(n)}</span>}
-                    <Icon n="next" s={20} className="text-muted" />
                   </button>
+                  {sel ? <Tick label={articleLabel(a)} on={sel.has(a.id)} set={(on) => flip([a.id], on)} /> : canWrite && <button type="button" aria-label={`${articleLabel(a)} löschen`} className="-mr-2 grid size-12 place-items-center text-muted" onClick={() => void del([a.id])}><Icon n="trash" s={20} /></button>}
                 </li>
               );
             })}
@@ -65,8 +92,11 @@ export function ArticlesPage() {
   );
 }
 
+const Tick = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) => <label className="grid size-12 place-items-center"><input type="checkbox" aria-label={label} className="size-6 accent-navy" checked={on} onChange={(e) => set(e.target.checked)} /></label>;
+
 export function ArticleForm({ a, onClose, onSaved }: { a: Article; onClose: () => void; onSaved?: (id: string) => void }) {
   const { d, run, canWrite } = useApp();
+  const del = useDelete();
   const [v, setV] = useState(a);
   const [al, setAl] = useState(a.aliases.join(', '));
   const [sz, setSz] = useState(a.size ? nf(a.size) : '');
@@ -108,6 +138,7 @@ export function ArticleForm({ a, onClose, onSaved }: { a: Article; onClose: () =
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 accent-navy" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />Aktiv im Sortiment</label>
         {err && <p role="alert" className="font-semibold text-bad">{err}</p>}
         {canWrite && <Btn tone="ok" big icon="tick" onClick={() => void save()}>Speichern</Btn>}
+        {canWrite && a.version > 0 && <Btn tone="danger" icon="trash" onClick={async () => { if (await del([a.id])) onClose(); }}>Artikel löschen</Btn>}
       </fieldset>
     </Modal>
   );

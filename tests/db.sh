@@ -10,4 +10,5 @@ P=(psql -h "$T" -p 5499 -U postgres -d postgres)
 "${P[@]}" -q -f tests/db.sql
 "${P[@]}" -q -v ON_ERROR_STOP=1 -f supabase/migrations/001_lagerpilot.sql 2>&1 | grep -v NOTICE || true
 "${P[@]}" -q -v ON_ERROR_STOP=1 -f supabase/migrations/001_lagerpilot.sql 2>&1 | grep -iE "error" && exit 1 || true
+"${P[@]}" -q -v ON_ERROR_STOP=1 -f supabase/migrations/002_artikel_loeschen.sql
 python3 tests/db.test.py "${P[@]}"

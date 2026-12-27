@@ -44,7 +44,7 @@ export function App({ store, cloud = null, transcriber = null, exitDemo = null }
   const d = st.data;
   const ix = useMemo(() => buildIndex(Object.values(d.articles), d.settings), [d.articles, d.settings]);
   const [nav, setNav] = useState<{ page: Page; param: string | null }>(() => ({ page: pageFromHash(), param: null }));
-  const [msg, setMsg] = useState<{ t: string; tone: 'ok' | 'bad'; k: number } | null>(null);
+  const [msg, setMsg] = useState<{ t: string; tone: 'ok' | 'bad'; k: number; undo?: () => void } | null>(null);
   const [prefs, setP] = useState(readPrefs);
   const [draft, setDraft] = useState(false);
   const canWrite = !cloud || cloud.role !== 'viewer';
@@ -86,10 +86,10 @@ export function App({ store, cloud = null, transcriber = null, exitDemo = null }
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
-  const toast = useCallback((t: string, tone: 'ok' | 'bad' = 'ok') => setMsg({ t, tone, k: Date.now() }), []);
+  const toast = useCallback((t: string, tone: 'ok' | 'bad' = 'ok', undo?: () => void) => setMsg({ t, tone, k: Date.now(), undo }), []);
   useEffect(() => {
     if (!msg) return;
-    const t = setTimeout(() => setMsg(null), msg.tone === 'bad' ? 7000 : 3000);
+    const t = setTimeout(() => setMsg(null), msg.undo ? 8000 : msg.tone === 'bad' ? 7000 : 3000);
     return () => clearTimeout(t);
   }, [msg]);
   const run = async (op: NewOp, done?: string) => {
@@ -148,7 +148,7 @@ export function App({ store, cloud = null, transcriber = null, exitDemo = null }
           <button key={x[0]} type="button" aria-current={nav.page === x[0] ? 'page' : undefined} onClick={() => go(x[0])} className={`grid min-h-16 content-center justify-items-center gap-0.5 text-sm font-semibold ${nav.page === x[0] || (x[0] === 'mehr' && ['artikel', 'kontrolle', 'auswertungen', 'einstellungen'].includes(nav.page)) ? 'text-link' : 'text-muted'}`}><Icon n={x[2]} />{x[1]}</button>
         ) : <MicBtn key="mic" onClick={mic} here={nav.page === 'aufnahme'} />)}
       </nav>
-      {msg && <div role="status" className={`fixed inset-x-4 bottom-[calc(112px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-xl px-4 py-3 text-center font-semibold text-white shadow-lg md:bottom-6 ${msg.tone === 'ok' ? 'bg-[#1a7a43]' : 'bg-[#b42318]'}`}>{msg.t}</div>}
+      {msg && <div role="status" className={`fixed inset-x-4 bottom-[calc(112px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-xl px-4 py-3 text-center font-semibold text-white shadow-lg md:bottom-6 ${msg.tone === 'ok' ? 'bg-[#1a7a43]' : 'bg-[#b42318]'}`}>{msg.t}{msg.undo && <button type="button" className="ml-3 min-h-11 rounded-lg bg-white/20 px-3 font-bold" onClick={() => { msg.undo!(); setMsg(null); }}>Rückgängig</button>}</div>}
       {draft && <Modal title="Unterbrochene Aufnahme gefunden" onClose={() => setDraft(false)}><p className="mb-4">Eine Aufnahme wurde nicht gespeichert. Alles Gesagte ist noch da.</p><div className="grid gap-2"><Btn tone="primary" big onClick={() => { setDraft(false); go(recorder.state.purpose === 'shelf' ? 'kontrolle' : 'aufnahme'); }}>Weitermachen</Btn><Btn tone="danger" onClick={() => { setDraft(false); void recorder.clear(); }}>Verwerfen</Btn></div></Modal>}
       {st.blocked && <Modal title={st.blocked.code === 'conflict' ? 'Gleichzeitig bearbeitet' : 'Änderung abgelehnt'} onClose={() => {}}><p className="mb-4">{st.blocked.message}{st.blocked.code === 'conflict' && ' Welche Fassung soll gelten?'}</p><div className="grid gap-2">{st.blocked.code === 'conflict' && st.blocked.op.kind !== 'move' && <Btn tone="primary" big onClick={() => void store.resolveBlocked(true)}>Meine Fassung</Btn>}<Btn big onClick={() => void store.resolveBlocked(false)}>{st.blocked.code === 'conflict' ? 'Die andere Fassung' : 'Verstanden'}</Btn></div></Modal>}
     </C.Provider>

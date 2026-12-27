@@ -89,7 +89,7 @@ function Team({ cloud }: { cloud: CloudInfo }) {
     </Card>
   );
 }
-const KIND: Record<string, string> = { article: 'Artikel geändert', articles: 'Artikel angelegt', rolli: 'Rolli-Angaben geändert', rolli_delete: 'Rolli gelöscht oder zurückgeholt', book: 'Bestand gebucht', move: 'Artikel verschoben', open_resolve: 'Zuordnung geklärt', run_start: 'Zähldurchgang gestartet', run_finish: 'Zähldurchgang abgeschlossen', run_cancel: 'Zähldurchgang abgebrochen', check_start: 'Bestandskontrolle gestartet', check_line: 'Kontrollwert eingetragen', check_finish: 'Bestandskontrolle abgeschlossen', settings: 'Einstellungen geändert' };
+const KIND: Record<string, string> = { article: 'Artikel geändert', articles: 'Artikel angelegt', articles_delete: 'Artikel gelöscht', rolli: 'Rolli-Angaben geändert', rolli_delete: 'Rolli gelöscht oder zurückgeholt', book: 'Bestand gebucht', move: 'Artikel verschoben', open_resolve: 'Zuordnung geklärt', run_start: 'Zähldurchgang gestartet', run_finish: 'Zähldurchgang abgeschlossen', run_cancel: 'Zähldurchgang abgebrochen', check_start: 'Bestandskontrolle gestartet', check_line: 'Kontrollwert eingetragen', check_finish: 'Bestandskontrolle abgeschlossen', settings: 'Einstellungen geändert' };
 function Log({ cloud }: { cloud: CloudInfo | null }) {
   const { d } = useApp();
   const [l, setL] = useState<{ at: string; by: string; t: string }[] | null>(null);
